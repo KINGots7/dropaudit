@@ -15,6 +15,8 @@ export function ControlBar({
   redCount,
   links,
   scopeNoun,
+  outOfScopeLabel,
+  walletNoun = "wallets",
   onModeChange,
   onSecondaryToggle,
 }: {
@@ -30,6 +32,10 @@ export function ControlBar({
   redCount: number;
   links?: PresetLink[];
   scopeNoun: string;
+  /** Real label of the out-of-scope contract(s), when known. */
+  outOfScopeLabel?: string | null;
+  /** Noun for the audited accounts in the banner ("Safes" or "wallets"). */
+  walletNoun?: string;
   onModeChange: (mode: Mode) => void;
   onSecondaryToggle: (enabled: boolean) => void;
 }) {
@@ -159,8 +165,19 @@ export function ControlBar({
                 : `${redCount} true anomal${redCount === 1 ? "y" : "ies"} remaining in scoped ${scopeNoun}`}
             </div>
             <div className="mt-0.5 text-[11.5px] leading-relaxed text-slate-400">
-              Transfers from out-of-scope contracts are separated into “Other Contract / Allocation
-              Group”; only selected distributor contracts count toward each wallet’s claim.
+              {outOfScopeLabel ? (
+                <>
+                  These {walletNoun} also received from the {outOfScopeLabel} — those
+                  out-of-scope transfers are separated out; only selected distributor contracts
+                  count toward each wallet’s claim.
+                </>
+              ) : (
+                <>
+                  Transfers from out-of-scope contracts are separated into “Other Contract /
+                  Allocation Group”; only selected distributor contracts count toward each
+                  wallet’s claim.
+                </>
+              )}
             </div>
             {links && links.length > 0 && (
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1" data-testid="attribution-links">
@@ -192,8 +209,10 @@ export function ControlBar({
             <span className="font-semibold text-amber-300">
               {redCount} wallet{redCount === 1 ? "" : "s"} exceed allocation
             </span>{" "}
-            when transfers from every contract are summed — out-of-scope contracts may be inflating
-            the raw totals.
+            when transfers from every contract are summed —{" "}
+            {outOfScopeLabel
+              ? `${outOfScopeLabel} transfers may be inflating the raw totals.`
+              : "out-of-scope contracts may be inflating the raw totals."}
           </div>
           <button
             type="button"

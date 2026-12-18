@@ -1,5 +1,5 @@
 /**
- * AllocDiff — real Keccak-256 Merkle trees & proof verification (viem).
+ * DropAudit — real Keccak-256 Merkle trees & proof verification (viem).
  *
  * Two canonical formats are supported:
  *

@@ -125,10 +125,13 @@ export function EtherscanLink({
 export function StatusBadge({
   status,
   severity,
+  label,
   compact = false,
 }: {
   status: Status;
   severity: Severity;
+  /** Override the generic status label (e.g. naming the real out-of-scope contract). */
+  label?: string;
   compact?: boolean;
 }) {
   const meta = SEVERITY_META[severity];
@@ -139,7 +142,7 @@ export function StatusBadge({
       } ${meta.badge}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden />
-      {STATUS_LABELS[status]}
+      {label ?? STATUS_LABELS[status]}
     </span>
   );
 }

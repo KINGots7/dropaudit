@@ -1,5 +1,5 @@
 /**
- * AllocDiff — EVM address normalization via viem (EIP-55 checksums).
+ * DropAudit — EVM address normalization via viem (EIP-55 checksums).
  */
 import { getAddress, isAddress } from "viem";
 

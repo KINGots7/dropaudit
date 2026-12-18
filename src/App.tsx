@@ -23,6 +23,7 @@ import type {
   Mode,
   PresetLink,
   ReconciliationRow,
+  WalletNote,
 } from "./lib/types";
 
 function detectContracts(
@@ -107,6 +108,7 @@ export default function App() {
         decimalMode: custom.decimalMode,
         contractLabels: {} as Record<string, string>,
         links: undefined as PresetLink[] | undefined,
+        walletNotes: {} as Record<string, WalletNote>,
         name: "Custom dataset",
         description:
           "Custom files parsed and reconciled locally in your browser. Exact BigInt 18-decimal math, no data leaves this page.",
@@ -123,6 +125,7 @@ export default function App() {
       decimalMode: activePreset.decimalMode,
       contractLabels: activePreset.contractLabels ?? {},
       links: activePreset.links,
+      walletNotes: activePreset.walletNotes ?? {},
       name: activePreset.name,
       description: activePreset.description,
     };
@@ -332,7 +335,7 @@ export default function App() {
   const handleExportCsv = useCallback(() => {
     if (!result) return;
     downloadFile(
-      `allocdiff-${fileStem}.csv`,
+      `dropaudit-${fileStem}.csv`,
       buildCsvExport(result, false),
       "text/csv;charset=utf-8",
     );
@@ -342,7 +345,7 @@ export default function App() {
     if (!result) return;
     void ensureHashes().then((h) => {
       downloadFile(
-        `allocdiff-${fileStem}.json`,
+        `dropaudit-${fileStem}.json`,
         buildJsonExport(result, h),
         "application/json",
       );
@@ -393,6 +396,18 @@ export default function App() {
       ? "User Airdrop contracts"
       : "distributor contracts";
 
+  const outOfScopeLabel = useMemo(() => {
+    const selected = new Set(selectedContracts.map((c) => c.toLowerCase()));
+    const labels = new Set<string>();
+    for (const c of activeAvailable) {
+      if (selected.has(c.contract.toLowerCase())) continue;
+      if (c.label && !/^0x[0-9a-f]{40}$/i.test(c.label)) labels.add(c.label);
+    }
+    return labels.size > 0 ? [...labels].join(" + ") : null;
+  }, [activeAvailable, selectedContracts]);
+
+  const isSafePreset = !customActive && activePresetId === "safe-2022";
+
   return (
     <div className="min-h-screen">
       <Header
@@ -440,6 +455,8 @@ export default function App() {
           redCount={result?.summary.redCount ?? 0}
           links={dataset.links}
           scopeNoun={scopeNoun}
+          outOfScopeLabel={outOfScopeLabel}
+          walletNoun={isSafePreset ? "Safes" : "wallets"}
           onModeChange={setMode}
           onSecondaryToggle={(enabled) => {
             if (customActive) setCustom((prev) => ({ ...prev, secondaryEnabled: enabled }));
@@ -464,6 +481,7 @@ export default function App() {
               mode={mode}
               auditKind={dataset.auditKind}
               hashes={hashes}
+              outOfScopeLabel={outOfScopeLabel}
             />
             <Toolbar
               search={search}
@@ -485,6 +503,7 @@ export default function App() {
               rows={filteredRows}
               publishedRows={publishedParsed}
               claimRows={claimsParsed}
+              walletNotes={dataset.walletNotes}
               onVerifyRow={openVerifierForRow}
             />
           </>

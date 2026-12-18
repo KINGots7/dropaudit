@@ -1,5 +1,5 @@
 /**
- * AllocDiff — core domain types.
+ * DropAudit — core domain types.
  *
  * All token amounts are held as BigInt 18-decimal fixed-point integers
  * (scaled by 10^18). No floating-point arithmetic is ever used for
@@ -193,6 +193,22 @@ export interface PresetLink {
   url: string;
 }
 
+/** A shortened transaction hash inside a wallet note, linked to its explorer page. */
+export interface WalletNoteLink {
+  /** The shortened hash exactly as it appears in the note text, e.g. "0x88b1980f…". */
+  short: string;
+  url: string;
+}
+
+/** Optional per-wallet transparency note shown on the row and in its inspector. */
+export interface WalletNote {
+  /** Compact badge shown on the collapsed row, e.g. "forum ~183×". */
+  badge: string;
+  /** Full inline note shown in the expanded row inspector. */
+  text: string;
+  links?: WalletNoteLink[];
+}
+
 export interface PresetConfig {
   id: string;
   name: string;
@@ -209,6 +225,8 @@ export interface PresetConfig {
   decimalMode: DecimalMode;
   contractLabels?: Record<string, string>;
   links?: PresetLink[];
+  /** Optional per-wallet notes, keyed by lowercase wallet address. */
+  walletNotes?: Record<string, WalletNote>;
 }
 
 /** SHA-256 fingerprints of the raw inputs (for exports). */

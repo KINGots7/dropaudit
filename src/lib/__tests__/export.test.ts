@@ -32,7 +32,7 @@ describe("sha256Hex", () => {
     expect(await sha256Hex("")).toBe(
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     );
-    expect(await sha256Hex("allocdiff")).toMatch(/^[0-9a-f]{64}$/);
+    expect(await sha256Hex("dropaudit")).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
@@ -140,7 +140,7 @@ describe("buildMarkdownSummary", () => {
       secondary: null as string | null,
     };
     const md = buildMarkdownSummary(result, hashes);
-    expect(md).toContain("# AllocDiff Audit Summary");
+    expect(md).toContain("# DropAudit Audit Summary");
     expect(md).toContain("**Mode:** Contract-Scoped");
     expect(md).toContain("| ✅ False alarms resolved by scoping | 3 |");
     expect(md).toContain("| 🔴 True anomalies (red) | 0 |");

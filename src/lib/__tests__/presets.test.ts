@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPreset, PRESETS } from "../presets";
-import { reconcileAudit } from "../reconcile";
+import { outOfScopeLabel, reconcileAudit, rowStatusLabel } from "../reconcile";
 import { parseAllocations } from "../parsers";
 import { formatScaled, parseAmountToScaled } from "../decimals";
 
@@ -198,14 +198,25 @@ describe("Preset 1 — contract-scoped mode resolves all three false alarms", ()
     expect(formatScaled(r3.scopedClaimed, 18)).toBe("200.029635586123218833");
     expect(formatScaled(r3.otherContractTotal, 18)).toBe("333,825.255312319997171691");
 
-    // The out-of-scope contract is tagged with its label in the breakdown.
+    // The out-of-scope contract is tagged with its real verified name.
     const other = r1.contracts.find(
       (c) => c.contract === "0x29067f28306419923bcff96e37f95e0f58abdbbe",
     );
     expect(other).toBeDefined();
-    expect(other!.label).toBe("Separate Safe Airdrop Contract");
+    expect(other!.label).toBe("Safe Ecosystem Airdrop");
     expect(other!.isScoped).toBe(false);
     expect(r1.contracts.find((c) => c.isScoped)!.label).toBe("Original User Airdrop");
+  });
+
+  it("names the real out-of-scope contract in status labels and explanations", () => {
+    for (const addr of [FORUM1, FORUM2, FORUM3]) {
+      const row = rowFor(result, addr);
+      expect(outOfScopeLabel(row.contracts)).toBe("Safe Ecosystem Airdrop");
+      expect(rowStatusLabel(row.status, row.contracts)).toBe(
+        "Safe Ecosystem Airdrop (out of scope)",
+      );
+      expect(row.explanation).toContain("Safe Ecosystem Airdrop");
+    }
   });
 
   it("still verifies the genuinely clean scoped claimers", () => {
@@ -410,5 +421,103 @@ describe("preset registry", () => {
     expect(PRESETS.map((p) => p.id)).toEqual(["safe-2022", "merkle-audit", "clean-match"]);
     expect(safePreset.links?.some((l) => l.url.includes("1e8661e4aba206f1b5c152591c177e4e1ad42b22"))).toBe(true);
     expect(safePreset.links?.some((l) => l.url === "https://forum.safe.global/t/safe-airdrop-possible-issues/5135")).toBe(true);
+  });
+
+  it("cites the Safe claiming-app-data source for the Safe Ecosystem Airdrop", () => {
+    const link = safePreset.links?.find(
+      (l) =>
+        l.url ===
+        "https://github.com/safe-global/claiming-app-data/blob/main/vestings/constants.py",
+    );
+    expect(link).toBeDefined();
+    expect(link!.label).toBe("Safe Ecosystem Airdrop address (Safe claiming-app-data)");
+    expect(safePreset.contractLabels?.["0x29067f28306419923bcff96e37f95e0f58abdbbe"]).toBe(
+      "Safe Ecosystem Airdrop",
+    );
+  });
+
+  it("uses honest preset labels and taglines", () => {
+    expect(PRESETS.map((p) => p.name)).toEqual([
+      "2022 SAFE Airdrop (15-Safe Sample)",
+      "Merkle Audit (Synthetic Fixture)",
+      "Clean Match (Synthetic Fixture)",
+    ]);
+    expect(safePreset.tagline).toBe(
+      "15-Safe verified mainnet sample from the 43,575-Safe safes_tokens.csv @ 1e8661e4",
+    );
+    expect(getPreset("merkle-audit")!.tagline).toBe(
+      "Synthetic Keccak-256 test fixture demonstrating 5 anomaly classes",
+    );
+    expect(getPreset("clean-match")!.tagline).toBe(
+      "Synthetic clean allocation fixture — 100% verified",
+    );
+  });
+});
+
+describe("Preset 1 — middle-ratio transparency note on 0x9756…eea1", () => {
+  const note = safePreset.walletNotes?.[FORUM2];
+
+  it("attaches the verified note with the exact wording", () => {
+    expect(note).toBeDefined();
+    expect(note!.badge).toBe("forum ~183×");
+    expect(note!.text).toBe(
+      "Mainnet shows 92,662.87 SAFE (248.4×) claimed by Apr 24, 2024. " +
+        "The forum's ~183× used 68,268.74 SAFE — this Safe's Nov 4, 2022 claim (0x88b1980f…) — " +
+        "and missed a second 24,394.13 SAFE claim on Apr 23, 2024 (0x829f7549…), the day before the post.",
+    );
+  });
+
+  it("links both shortened transaction hashes to Etherscan", () => {
+    const links = note!.links ?? [];
+    expect(links).toHaveLength(2);
+    expect(links.find((l) => l.short === "0x88b1980f…")?.url).toBe(
+      "https://etherscan.io/tx/0x88b1980fbff6f66f485b1fb6470f76b429050297cbe950f83ef02c53de5d6406",
+    );
+    expect(links.find((l) => l.short === "0x829f7549…")?.url).toBe(
+      "https://etherscan.io/tx/0x829f75499abfe38c2ba64d9ab023909dd2dc41e4f91327fc6f3e8b2bd94c341e",
+    );
+    for (const link of links) {
+      expect(note!.text).toContain(`(${link.short})`);
+    }
+  });
+
+  it("leaves the verified cumulative data unchanged", () => {
+    const result = reconcileAudit({
+      publishedInput: safePreset.publishedInput,
+      claimsInput: safePreset.claimsInput,
+      secondaryInput: safePreset.secondaryInput,
+      mode: "unscoped",
+      auditKind: "onchain_claims",
+      decimalMode: "tokens",
+      contractLabels: safePreset.contractLabels,
+    });
+    const row = rowFor(result, FORUM2);
+    expect(formatScaled(row.unscopedClaimed, 2)).toBe("92,662.87");
+    expect(row.multiple).toBe("248.4x");
+  });
+
+  it("does not attach notes to other Safes", () => {
+    expect(safePreset.walletNotes?.[FORUM1]).toBeUndefined();
+    expect(safePreset.walletNotes?.[FORUM3]).toBeUndefined();
+  });
+});
+
+describe("generic out-of-scope fallbacks when no contract label is known", () => {
+  it("falls back to the generic status label and row label helper", () => {
+    const result = reconcileAudit({
+      publishedInput: `address,tokens\n${A(0x70)},10\n`,
+      claimsInput:
+        `address,amount,contract\n${A(0x70)},100,${A(0x99)}\n${A(0x70)},5,${A(0x98)}\n`,
+      mode: "scoped",
+      scopedContracts: [A(0x98)],
+      auditKind: "onchain_claims",
+      decimalMode: "tokens",
+    });
+    const row = rowFor(result, A(0x70));
+    expect(row.status).toBe("other_contract_resolved");
+    expect(outOfScopeLabel(row.contracts)).toBeNull();
+    expect(rowStatusLabel(row.status, row.contracts)).toBe(
+      "Other Contract / Allocation Group",
+    );
   });
 });

@@ -1,5 +1,5 @@
 /**
- * AllocDiff — input parsers.
+ * DropAudit — input parsers.
  *
  * Handles the real-world shapes of airdrop audit data:
  *  - allocations: CSV, TSV, JSON arrays, or bare "address, amount" lines

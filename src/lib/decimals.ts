@@ -1,7 +1,7 @@
 /**
- * AllocDiff — exact BigInt 18-decimal fixed-point math.
+ * DropAudit — exact BigInt 18-decimal fixed-point math.
  *
- * Every amount and delta in AllocDiff flows through this module.
+ * Every amount and delta in DropAudit flows through this module.
  * There is ZERO floating-point arithmetic on amounts: parsing,
  * formatting, multiples and percentages all use BigInt integer math
  * against SCALE = 10^18.

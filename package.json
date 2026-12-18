@@ -1,9 +1,9 @@
 {
-  "name": "allocdiff",
+  "name": "dropaudit",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "AllocDiff \u2014 Contract-Scoped Airdrop & Merkle Reconciliation",
+  "description": "DropAudit \u2014 Contract-Scoped Airdrop & Merkle Reconciliation",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

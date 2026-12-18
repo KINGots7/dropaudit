@@ -1,5 +1,5 @@
 /**
- * AllocDiff — built-in presets with 100% real, verified data.
+ * DropAudit — built-in presets.
  *
  * Preset 1 embeds the exact 2022 SAFE airdrop dataset: the 15 real
  * Safes from safe-global/safe-token user-allocations/safes_tokens.csv
@@ -7,9 +7,9 @@
  * Blockscout Ethereum-mainnet per-contract SAFE transfer totals up to
  * Apr 24, 2024. Numbers are verbatim — no address or amount is altered.
  *
- * Presets 2 & 3 are built deterministically with REAL Keccak-256
- * cryptographic roots and proofs (Uniswap distributor format and
- * OpenZeppelin standard-v1 format respectively).
+ * Presets 2 & 3 are SYNTHETIC datasets built deterministically with
+ * REAL Keccak-256 cryptographic roots and proofs (Uniswap distributor
+ * format and OpenZeppelin standard-v1 format respectively).
  */
 import { getAddress, keccak256, toHex } from "viem";
 import { buildOpenZeppelinMerkleTree, buildUniswapMerkleTree } from "./merkle";
@@ -23,12 +23,14 @@ import type { PresetConfig } from "./types";
 const SAFE_TOKEN = "0x5aFE385535FaE5BCD6C1529d7D3A9Ba5AE0d8F29";
 const AIRDROP_CONTRACT = "0xA0b937D5c8E32a80E3a8ed4227CD020221544ee6"; // Original User Airdrop
 const SEP5_CONTRACT = "0xC0fde70A65C7569Fe919bE57492228DEE8cDb585"; // SEP #5 User Airdrop
-const OTHER_AIRDROP_CONTRACT = "0x29067F28306419923BCfF96E37F95E0f58ABdBBe"; // Separate Safe Airdrop Contract
+// Verified as MAINNET_ECOSYSTEM_AIRDROP_ADDRESS in safe-global/claiming-app-data
+// vestings/constants.py.
+const OTHER_AIRDROP_CONTRACT = "0x29067F28306419923BCfF96E37F95E0f58ABdBBe"; // Safe Ecosystem Airdrop
 
 const CONTRACT_LABELS: Record<string, string> = {
   [AIRDROP_CONTRACT.toLowerCase()]: "Original User Airdrop",
   [SEP5_CONTRACT.toLowerCase()]: "SEP #5 User Airdrop",
-  [OTHER_AIRDROP_CONTRACT.toLowerCase()]: "Separate Safe Airdrop Contract",
+  [OTHER_AIRDROP_CONTRACT.toLowerCase()]: "Safe Ecosystem Airdrop",
 };
 
 /** [address, published safes_tokens.csv amount, SEP #5 secondary amount?] */
@@ -147,7 +149,7 @@ const PRESET2_CLAIMS_JSON = (() => {
     if (leaf.account === W(0x04)) {
       // Tampered proof: replace the first sibling hash — local Keccak-256
       // verification against the root must fail.
-      proof = [keccak256(toHex("allocdiff-tampered-proof")), ...proof.slice(1)];
+      proof = [keccak256(toHex("dropaudit-tampered-proof")), ...proof.slice(1)];
     }
     claims[leaf.account] = {
       index: leaf.index,
@@ -210,13 +212,16 @@ const PRESET3_CLAIMS_JSON = (() => {
 export const PRESETS: PresetConfig[] = [
   {
     id: "safe-2022",
-    name: "2022 SAFE Airdrop Audit",
-    tagline: "Real mainnet data · contract-scoping resolves the forum's 159x / 248x / 771x scares",
+    name: "2022 SAFE Airdrop (15-Safe Sample)",
+    tagline:
+      "15-Safe verified mainnet sample from the 43,575-Safe safes_tokens.csv @ 1e8661e4",
     description:
-      "All 15 real Safes from safe-global/safe-token user-allocations/safes_tokens.csv @ commit 1e8661e4, " +
+      "15 of the 43,575 Safes from safe-global/safe-token user-allocations/safes_tokens.csv @ commit 1e8661e4, " +
       "reconciled against real Blockscout Ethereum-mainnet SAFE transfer totals per contract up to Apr 24, 2024. " +
-      "Unscoped mode flags the three forum Safes as massive over-claims (~159.9x, ~248.4x, ~770.7x including SEP #5 secondary allocations); " +
-      "Contract-Scoped mode cleanly separates the 0x29067F28…dBBe transfers and resolves all three as false alarms with zero true anomalies.",
+      "The Apr 24, 2024 Safe forum post flagged three Safes at ~159×, ~183× and ~771×; mainnet shows 0x9756…eea1 " +
+      "claimed 92,662.87 SAFE (248.4×) by Apr 24, 2024 after a second 24,394.13 SAFE claim on Apr 23, 2024 " +
+      "(0x829f7549…), the day before the post. Contract-Scoped mode separates Safe Ecosystem Airdrop " +
+      "(0x29067F28…dBBe) transfers and resolves all three as false alarms with zero true anomalies.",
     publishedInput: SAFE_PUBLISHED_CSV,
     secondaryInput: SAFE_SECONDARY_CSV,
     secondaryLoadedByDefault: true,
@@ -235,17 +240,40 @@ export const PRESETS: PresetConfig[] = [
         label: "Safe forum thread — “SAFE airdrop possible issues”",
         url: "https://forum.safe.global/t/safe-airdrop-possible-issues/5135",
       },
+      {
+        label: "Safe Ecosystem Airdrop address (Safe claiming-app-data)",
+        url: "https://github.com/safe-global/claiming-app-data/blob/main/vestings/constants.py",
+      },
       { label: "SAFE token (Etherscan)", url: `https://etherscan.io/token/${SAFE_TOKEN}` },
     ],
+    walletNotes: {
+      "0x9756e664512df1e2f9fde65f448aafab8e47eea1": {
+        badge: "forum ~183×",
+        text:
+          "Mainnet shows 92,662.87 SAFE (248.4×) claimed by Apr 24, 2024. " +
+          "The forum's ~183× used 68,268.74 SAFE — this Safe's Nov 4, 2022 claim (0x88b1980f…) — " +
+          "and missed a second 24,394.13 SAFE claim on Apr 23, 2024 (0x829f7549…), the day before the post.",
+        links: [
+          {
+            short: "0x88b1980f…",
+            url: "https://etherscan.io/tx/0x88b1980fbff6f66f485b1fb6470f76b429050297cbe950f83ef02c53de5d6406",
+          },
+          {
+            short: "0x829f7549…",
+            url: "https://etherscan.io/tx/0x829f75499abfe38c2ba64d9ab023909dd2dc41e4f91327fc6f3e8b2bd94c341e",
+          },
+        ],
+      },
+    },
   },
   {
     id: "merkle-audit",
-    name: "Merkle Distributor Audit",
-    tagline: "Real Keccak-256 proofs · 5 anomaly types hiding in 16 wallets",
+    name: "Merkle Audit (Synthetic Fixture)",
+    tagline: "Synthetic Keccak-256 test fixture demonstrating 5 anomaly classes",
     description:
-      "A deterministic Uniswap-format Merkle distributor with real cryptographic roots and proofs, seeded with " +
-      "one over-claim, one truncation shortfall, one unlisted claimer, one duplicate published row, and one tampered " +
-      "proof that fails local Keccak-256 verification against the root.",
+      "A synthetic Uniswap-format Merkle distributor fixture (the dataset is synthetic; all Keccak-256 roots and " +
+      "proofs are real cryptography), seeded with one over-claim, one truncation shortfall, one unlisted claimer, " +
+      "one duplicate published row, and one tampered proof that fails local Keccak-256 verification against the root.",
     publishedInput: PRESET2_PUBLISHED_CSV,
     claimsInput: PRESET2_CLAIMS_JSON,
     auditKind: "merkle_snapshot",
@@ -254,11 +282,12 @@ export const PRESETS: PresetConfig[] = [
   },
   {
     id: "clean-match",
-    name: "Clean Match",
-    tagline: "12 wallets · 100% green · real OpenZeppelin standard-v1 proofs",
+    name: "Clean Match (Synthetic Fixture)",
+    tagline: "Synthetic clean allocation fixture — 100% verified",
     description:
-      "A spotless OpenZeppelin StandardMerkleTree (format standard-v1) distribution: every wallet's published " +
-      "allocation matches its Merkle leaf exactly and every double-hash Keccak-256 proof verifies against the root.",
+      "A synthetic OpenZeppelin StandardMerkleTree (format standard-v1) fixture with real Keccak-256 proofs: " +
+      "every wallet's published allocation matches its Merkle leaf exactly and every double-hash proof verifies " +
+      "against the root.",
     publishedInput: PRESET3_PUBLISHED_CSV,
     claimsInput: PRESET3_CLAIMS_JSON,
     auditKind: "merkle_snapshot",

@@ -1,5 +1,5 @@
 /**
- * AllocDiff — deterministic reconciliation engine.
+ * DropAudit — deterministic reconciliation engine.
  *
  * All comparisons run on exact BigInt 18-decimal fixed-point values.
  * In "onchain_claims" mode (e.g. the 2022 SAFE airdrop), transfers are
@@ -49,6 +49,34 @@ export const STATUS_LABELS: Record<Status, string> = {
   unclaimed: "Unclaimed (Vesting Normal)",
   verified_match: "Verified Match",
 };
+
+/** Real label(s) of the row's out-of-scope contracts, or null when unknown. */
+export function outOfScopeLabel(contracts: ContractBreakdown[]): string | null {
+  const labels = new Set<string>();
+  for (const c of contracts) {
+    if (c.isScoped) continue;
+    const label = c.label.trim();
+    if (!label || /^0x[0-9a-f]{40}$/i.test(label)) continue;
+    labels.add(label);
+  }
+  return labels.size > 0 ? [...labels].join(" + ") : null;
+}
+
+/**
+ * Status chip label for a row. For resolved out-of-scope rows, name the real
+ * contract when its label is known (e.g. "Safe Ecosystem Airdrop (out of
+ * scope)"); fall back to the generic label otherwise.
+ */
+export function rowStatusLabel(
+  status: Status,
+  contracts: ContractBreakdown[],
+): string {
+  if (status === "other_contract_resolved") {
+    const label = outOfScopeLabel(contracts);
+    if (label) return `${label} (out of scope)`;
+  }
+  return STATUS_LABELS[status];
+}
 
 interface WalletState {
   address: string;
@@ -260,7 +288,15 @@ function buildRow(
   const { status, explanation } =
     options.auditKind === "merkle_snapshot"
       ? classifyMerkle(w, modeClaimed)
-      : classifyOnchain(w, unscopedClaimed, scopedClaimed, otherContractTotal, options.mode);
+      : classifyOnchain(
+          w,
+          unscopedClaimed,
+          scopedClaimed,
+          otherContractTotal,
+          options.mode,
+          scopedSet,
+          labels,
+        );
 
   const effectiveAllocation = w.publishedAmount + w.secondaryAmount;
   const delta = modeClaimed - w.publishedAmount;
@@ -313,12 +349,30 @@ function isDuplicate(w: WalletState, auditKind: AuditKind): boolean {
 }
 
 /** onchain_claims mode: vesting-style live claiming (e.g. 2022 SAFE). */
+function walletOutOfScopeLabel(
+  w: WalletState,
+  scopedSet: Set<string>,
+  labels: Record<string, string>,
+): string | null {
+  const found = new Set<string>();
+  for (const key of w.claimedByContract.keys()) {
+    if (scopedSet.has(key)) continue;
+    const meta = w.contractMeta.get(key);
+    const label = (meta?.label || labels[key] || "").trim();
+    if (!label || /^0x[0-9a-f]{40}$/i.test(label)) continue;
+    found.add(label);
+  }
+  return found.size > 0 ? [...found].join(" + ") : null;
+}
+
 function classifyOnchain(
   w: WalletState,
   unscopedClaimed: bigint,
   scopedClaimed: bigint,
   otherContractTotal: bigint,
   mode: Mode,
+  scopedSet: Set<string>,
+  labels: Record<string, string>,
 ): { status: Status; explanation: string } {
   if (!w.valid) {
     return { status: "malformed_address", explanation: "Address is not a valid EVM 0x address." };
@@ -372,10 +426,12 @@ function classifyOnchain(
     };
   }
   if (unscopedClaimed > effective && scopedClaimed <= effective) {
+    const outLabel = walletOutOfScopeLabel(w, scopedSet, labels);
     return {
       status: "other_contract_resolved",
-      explanation:
-        "Unscoped over-claim is a false alarm: transfers from out-of-scope contract(s) / allocation group are cleanly separated, and scoped claims are within the allocation.",
+      explanation: outLabel
+        ? `Unscoped over-claim is a false alarm: transfers from the ${outLabel} (out of scope) are cleanly separated, and scoped claims are within the allocation.`
+        : "Unscoped over-claim is a false alarm: transfers from out-of-scope contract(s) / allocation group are cleanly separated, and scoped claims are within the allocation.",
     };
   }
   if (scopedClaimed > effective) {
@@ -388,11 +444,12 @@ function classifyOnchain(
     return duplicateExplanation(w);
   }
   if (scopedClaimed === 0n) {
+    const outLabel = walletOutOfScopeLabel(w, scopedSet, labels);
     return {
       status: "unclaimed",
       explanation:
         otherContractTotal > 0n
-          ? `No scoped-contract claims. Out-of-scope transfers (${formatScaled(otherContractTotal, 4)}) are tagged "Other Contract / Allocation Group".`
+          ? `No scoped-contract claims. Out-of-scope transfers (${formatScaled(otherContractTotal, 4)}) are tagged "${outLabel ?? "Other Contract / Allocation Group"}".`
           : "Eligible in the published list; nothing claimed on-chain so far (vesting normal).",
     };
   }

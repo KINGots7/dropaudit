@@ -93,11 +93,14 @@ export function KpiStrip({
   mode,
   auditKind,
   hashes,
+  outOfScopeLabel,
 }: {
   summary: AuditSummary;
   mode: Mode;
   auditKind: AuditKind;
   hashes: InputHashes | null;
+  /** Real label of the out-of-scope contract(s), when known. */
+  outOfScopeLabel?: string | null;
 }) {
   const s = summary;
   const merkle = auditKind === "merkle_snapshot";
@@ -137,10 +140,14 @@ export function KpiStrip({
           title={formatScaled(claimedTotal, 18)}
         />
         <KpiCard
-          testId="kpi-other-contract"
-          label="Other-Contract Total"
+          testId="kpi-out-of-scope"
+          label="Out-of-Scope Total"
           value={formatScaled(s.otherContractTotal, 2)}
-          sub={merkle ? "no contract attribution" : "out-of-scope transfers"}
+          sub={
+            merkle
+              ? "no contract attribution"
+              : (outOfScopeLabel ?? "out-of-scope transfers")
+          }
           tone={s.otherContractTotal > 0n ? "cyan" : "default"}
           title={formatScaled(s.otherContractTotal, 18)}
         />

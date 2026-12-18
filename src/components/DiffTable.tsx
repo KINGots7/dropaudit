@@ -1,14 +1,15 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Info,
   ShieldAlert,
   XCircle,
 } from "lucide-react";
 import { formatScaled } from "../lib/decimals";
 import { computeProofRoot, standardLeafHash, uniswapLeafHash } from "../lib/merkle";
-import { STATUS_LABELS } from "../lib/reconcile";
+import { outOfScopeLabel, rowStatusLabel, STATUS_LABELS } from "../lib/reconcile";
 import type {
   AuditKind,
   AuditResult,
@@ -16,6 +17,7 @@ import type {
   ParsedAllocationRow,
   ParsedClaimRow,
   ReconciliationRow,
+  WalletNote,
 } from "../lib/types";
 import {
   CopyButton,
@@ -24,6 +26,51 @@ import {
   StatusBadge,
   truncateAddress,
 } from "./ui";
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Render a wallet note, turning each `(0x…short…)` marker into an Etherscan tx link. */
+function WalletNoteText({ note }: { note: WalletNote }) {
+  const links = note.links ?? [];
+  if (links.length === 0) return <>{note.text}</>;
+  const pattern = new RegExp(
+    `\\((${links.map((l) => escapeRegExp(l.short)).join("|")})\\)`,
+    "g",
+  );
+  const parts: ReactNode[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(note.text)) !== null) {
+    if (match.index > last) parts.push(note.text.slice(last, match.index));
+    const short = match[1];
+    const link = links.find((l) => l.short === short);
+    if (link) {
+      parts.push(
+        <Fragment key={`${link.url}-${match.index}`}>
+          (
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            title={`View transaction ${short} on Etherscan`}
+            className="mono text-cyan-300 underline decoration-cyan-500/40 underline-offset-2 hover:text-cyan-200"
+          >
+            {short}
+          </a>
+          )
+        </Fragment>,
+      );
+    } else {
+      parts.push(match[0]);
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < note.text.length) parts.push(note.text.slice(last));
+  return <>{parts}</>;
+}
 
 function groupBy<T extends { address: string }>(rows: T[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
@@ -72,6 +119,7 @@ function Inspector({
   auditKind,
   publishedByAddress,
   claimsByAddress,
+  note,
   onVerifyRow,
 }: {
   row: ReconciliationRow;
@@ -79,11 +127,13 @@ function Inspector({
   auditKind: AuditKind;
   publishedByAddress: Map<string, ParsedAllocationRow[]>;
   claimsByAddress: Map<string, ParsedClaimRow[]>;
+  note?: WalletNote;
   onVerifyRow?: (row: ReconciliationRow) => void;
 }) {
   const meta = SEVERITY_META[row.severity];
   const merkle = auditKind === "merkle_snapshot";
   const isScopedView = mode === "scoped";
+  const outLabel = outOfScopeLabel(row.contracts);
 
   const leafHash = useMemo(() => {
     if (!row.merkleFormat || !row.merkleRoot) return null;
@@ -114,6 +164,20 @@ function Inspector({
     <div className={`border-l-2 ${meta.border} bg-ink/60 px-4 py-4`}>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-3">
+          {note && (
+            <div
+              data-testid={`wallet-note-${row.address}`}
+              className="rounded-lg border border-info/35 bg-info/[0.07] px-3.5 py-3"
+            >
+              <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-300">
+                <Info className="h-3 w-3 shrink-0" aria-hidden />
+                Forum multiple transparency
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-cyan-100/90">
+                <WalletNoteText note={note} />
+              </p>
+            </div>
+          )}
           <div className="rounded-lg border border-edge bg-panel/80 px-3.5 py-3">
             <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
               Exact 18-decimal amounts
@@ -148,7 +212,7 @@ function Inspector({
                   tone={isScopedView ? "green" : "default"}
                 />
                 <AmountLine
-                  label="Other-contract claimed (out of scope)"
+                  label={`Out-of-scope claimed${outLabel ? ` (${outLabel})` : ""}`}
                   value={
                     row.otherContractTotal > 0n ? formatScaled(row.otherContractTotal, 18) : "—"
                   }
@@ -176,7 +240,12 @@ function Inspector({
               <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                 Why this verdict
               </span>
-              <StatusBadge status={row.status} severity={row.severity} compact />
+              <StatusBadge
+                status={row.status}
+                severity={row.severity}
+                label={rowStatusLabel(row.status, row.contracts)}
+                compact
+              />
             </div>
             <p className="text-[12px] leading-relaxed text-slate-300">{row.explanation}</p>
             <div className="mono mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10.5px] text-slate-500">
@@ -404,6 +473,7 @@ export function DiffTable({
   rows,
   publishedRows,
   claimRows,
+  walletNotes,
   onVerifyRow,
 }: {
   result: AuditResult;
@@ -412,6 +482,7 @@ export function DiffTable({
   rows: ReconciliationRow[];
   publishedRows: ParsedAllocationRow[];
   claimRows: ParsedClaimRow[];
+  walletNotes?: Record<string, WalletNote>;
   onVerifyRow?: (row: ReconciliationRow) => void;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -465,6 +536,8 @@ export function DiffTable({
               const isOpen = expanded === r.address;
               const claimed = mode === "scoped" ? r.scopedClaimed : r.unscopedClaimed;
               const primaryContract = r.contracts[0];
+              const note = walletNotes?.[r.address];
+              const outLabel = outOfScopeLabel(r.contracts);
               return (
                 <Fragment key={r.address}>
                   <tr
@@ -498,7 +571,22 @@ export function DiffTable({
                       </div>
                     </td>
                     <td className="px-3 py-2.5">
-                      <StatusBadge status={r.status} severity={r.severity} compact />
+                      <StatusBadge
+                        status={r.status}
+                        severity={r.severity}
+                        label={rowStatusLabel(r.status, r.contracts)}
+                        compact
+                      />
+                      {note && (
+                        <div
+                          data-testid={`wallet-note-badge-${r.address}`}
+                          title={note.text}
+                          className="mt-1 inline-flex items-center gap-1 rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-[9.5px] font-medium text-cyan-300"
+                        >
+                          <Info className="mr-1 h-2.5 w-2.5" aria-hidden />
+                          {note.badge}
+                        </div>
+                      )}
                     </td>
                     <td className="mono whitespace-nowrap px-3 py-2.5 text-right text-slate-200">
                       <div>{formatScaled(r.publishedAmount, 4)}</div>
@@ -512,7 +600,7 @@ export function DiffTable({
                       <div>{formatScaled(claimed, 4)}</div>
                       {mode === "scoped" && r.otherContractTotal > 0n && (
                         <div className="text-[10px] text-cyan-400/80">
-                          +{formatScaled(r.otherContractTotal, 2)} other contract
+                          +{formatScaled(r.otherContractTotal, 2)} {outLabel ?? "other contract"}
                         </div>
                       )}
                     </td>
@@ -582,6 +670,7 @@ export function DiffTable({
                           auditKind={auditKind}
                           publishedByAddress={publishedByAddress}
                           claimsByAddress={claimsByAddress}
+                          note={note}
                           onVerifyRow={onVerifyRow}
                         />
                       </td>

@@ -2,9 +2,9 @@ import { ShieldCheck, Upload } from "lucide-react";
 import { PRESETS } from "../lib/presets";
 
 const PRESET_LABELS: Record<string, string> = {
-  "safe-2022": "2022 SAFE Airdrop (Real Data)",
-  "merkle-audit": "Merkle Distributor Audit (Keccak-256)",
-  "clean-match": "Clean Match (All Green)",
+  "safe-2022": "2022 SAFE Airdrop (15-Safe Sample)",
+  "merkle-audit": "Merkle Audit (Synthetic Fixture)",
+  "clean-match": "Clean Match (Synthetic Fixture)",
 };
 
 function BrandMark() {
@@ -50,7 +50,7 @@ export function Header({
             <div>
               <div className="flex items-baseline gap-2">
                 <h1 className="text-[21px] font-semibold leading-none tracking-tight text-slate-50">
-                  AllocDiff
+                  DropAudit
                 </h1>
                 <span className="rounded border border-edge bg-panel px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
                   Audit Console
@@ -106,7 +106,7 @@ export function Header({
                 type="button"
                 data-testid={`preset-${p.id}`}
                 onClick={() => onSelectPreset(p.id)}
-                title={p.description}
+                title={`${p.tagline}\n\n${p.description}`}
                 className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                   active
                     ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-100 shadow-[0_0_0_1px_rgba(6,182,212,0.15)]"
@@ -130,6 +130,21 @@ export function Header({
             </span>
           )}
         </div>
+        {(() => {
+          const active = customActive
+            ? null
+            : PRESETS.find((p) => p.id === activePresetId);
+          if (!active) return null;
+          return (
+            <p
+              data-testid="active-preset-tagline"
+              className="text-[11px] leading-snug text-slate-500"
+            >
+              <span className="font-medium text-slate-400">{active.name}</span> —{" "}
+              {active.tagline}
+            </p>
+          );
+        })()}
       </div>
     </header>
   );
